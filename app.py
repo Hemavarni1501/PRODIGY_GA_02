@@ -2,6 +2,7 @@ import streamlit as st
 import requests
 import io
 from PIL import Image
+import os
 
 # 1. System UI Configuration
 st.set_page_config(page_title="Neural Image Synthesis | GA_02", layout="wide")
@@ -25,34 +26,40 @@ st.markdown("""
 
 # 2. Engine Logic
 API_URL = "https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell"
-# REPLACE THE STRING BELOW CAREFULLY
-RAW_TOKEN = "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" 
-HEADERS = {"Authorization": f"Bearer {RAW_TOKEN.strip()}"}
+
+# Try to get the token from Secrets OR Environment Variables
+HF_TOKEN = st.secrets.get("HF_TOKEN") or os.environ.get("HF_TOKEN")
+
+if not HF_TOKEN:
+    st.error("Authentication Missing: Please add HF_TOKEN to Streamlit Secrets.")
+    st.stop()
+
+# Ensure the token is clean of any whitespace
+HEADERS = {"Authorization": f"Bearer {HF_TOKEN.strip()}"}
 
 def generate_image(prompt_text):
     import time
     for i in range(5): 
         try:
-            payload = {"inputs": prompt_text}
-            response = requests.post(API_URL, headers=HEADERS, json=payload, timeout=100)
+            # We add a User-Agent to look like a standard browser request
+            headers = {**HEADERS, "User-Agent": "StreamlitApp/1.0"}
+            response = requests.post(API_URL, headers=headers, json={"inputs": prompt_text}, timeout=100)
             
             if response.status_code == 200:
                 return response.content
             elif response.status_code == 503:
-                st.warning(f"Engine is warming up. Please wait... (Attempt {i+1}/5)")
+                st.warning(f"Engine warming up... (Attempt {i+1}/5)")
                 time.sleep(20) 
             elif response.status_code == 401:
-                # This specifically catches the token issue
-                st.error(f"Auth Failed (401). Verify token starts with hf_ and has no spaces.")
+                st.error("Invalid Credentials: The token in Secrets is incorrect or revoked.")
                 return None
             else:
                 st.error(f"Engine Error: {response.status_code} - {response.text}")
                 return None
         except Exception as e:
-            st.error(f"Connection Error: {e}")
+            st.error(f"Network Error: {e}")
             return None
     return None
-
 # 3. User Interface
 st.title("Neural Image Synthesis System")
 st.caption("PRODIGY INFOTECH | TRACK: GA | TASK: 02")
