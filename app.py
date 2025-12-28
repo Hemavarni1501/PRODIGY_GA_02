@@ -24,26 +24,26 @@ st.markdown("""
     """, unsafe_allow_html=True)
 
 # 2. Engine Logic
-# UPDATED: Using the new Hugging Face Router URL as required by their 2025 API update
 API_URL = "https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell"
-HEADERS = {"Authorization": "Bearer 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"}
+# REPLACE THE STRING BELOW CAREFULLY
+RAW_TOKEN = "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" 
+HEADERS = {"Authorization": f"Bearer {RAW_TOKEN.strip()}"}
 
 def generate_image(prompt_text):
     import time
     for i in range(5): 
         try:
             payload = {"inputs": prompt_text}
-            # Increased timeout for high-resolution synthesis
             response = requests.post(API_URL, headers=HEADERS, json=payload, timeout=100)
             
             if response.status_code == 200:
                 return response.content
             elif response.status_code == 503:
-                # This is common; the GPU is spinning up
-                st.warning(f"Engine is initializing. Retrying in 20s... (Attempt {i+1}/5)")
+                st.warning(f"Engine is warming up. Please wait... (Attempt {i+1}/5)")
                 time.sleep(20) 
             elif response.status_code == 401:
-                st.error("Authentication Error: Please refresh your Hugging Face Token.")
+                # This specifically catches the token issue
+                st.error(f"Auth Failed (401). Verify token starts with hf_ and has no spaces.")
                 return None
             else:
                 st.error(f"Engine Error: {response.status_code} - {response.text}")
